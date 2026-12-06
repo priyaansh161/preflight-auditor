@@ -311,7 +311,10 @@ function values({ ev, events }) {
   const out = [];
   const variantPrice = ev.chosenVariant ? ev.chosenVariant.price / 100 : null;
   const productPrice = ev.product ? ev.product.price / 100 : null;
-  const expected = { view_item: productPrice, add_to_cart: variantPrice, begin_checkout: variantPrice };
+  // Checkout carries the whole cart, which can hold more than the one item (e.g. when the
+  // "no size chosen" tap still added something), so compare it with the real cart total.
+  const cartTotal = ev.cartAfter?.item_count ? ev.cartAfter.total_price / 100 : null;
+  const expected = { view_item: productPrice, add_to_cart: variantPrice, begin_checkout: cartTotal ?? variantPrice };
   for (const f of funnelOf(ev)) {
     const exp = expected[f.key];
     if (exp == null) continue;
@@ -345,7 +348,7 @@ function values({ ev, events }) {
   function bad(e, f, what, exp) {
     return finding({
       id: `value-${e.platform}-${f.key}`, category: C.data, severity: 'high',
-      title: `${e.vendor} "${e.event}" ${what} (store price ${inr(exp)})`,
+      title: `${e.vendor} "${e.event}" ${what} (${f.key === 'begin_checkout' && cartTotal != null ? 'cart total' : 'store price'} ${inr(exp)})`,
       finding: `The store says ${inr(exp)}; ${e.vendor} ${e.destination} received ${e.value == null ? 'nothing' : inr(e.value)}.`,
       impact: 'Revenue, ROAS and value-based bidding are wrong by this amount for every conversion.',
       action: 'Read the price from the selected variant in the add-to-cart / view-item tag.',
