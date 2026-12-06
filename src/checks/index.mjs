@@ -218,7 +218,7 @@ function listingEvents({ ev, events }) {
   out.push(list.length
     ? finding({ id: 'list-view', category: C.tags, severity: 'pass', title: 'GA4 records the product list being viewed (view_item_list)' })
     : finding({ id: 'list-view', category: C.tags, severity: 'medium', owner: 'Analytics', title: 'GA4 does not record the product list being viewed', finding: 'No "view_item_list" event when the collection page loaded.', impact: 'You cannot see which products in a listing get attention versus clicks, so collection-page ads are hard to optimise.', action: 'Send view_item_list with the visible products when the collection loads.' }));
-  if (ev.steps.some(s => s.name === 'open_product' && s.ok)) {
+  if (ev.steps.some(s => s.name === 'open_product' && s.ok) && !ev.productOpenedDirectly) {
     const sel = events.filter(e => e.platform === 'ga4' && e.event === 'select_item' && e.step === 'open_product');
     out.push(sel.length
       ? finding({ id: 'list-select', category: C.tags, severity: 'pass', title: 'GA4 records which product was tapped (select_item)' })

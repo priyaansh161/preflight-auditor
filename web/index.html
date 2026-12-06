@@ -30,6 +30,7 @@ button:disabled{opacity:.5;cursor:default}
 .chips{display:flex;gap:8px;flex-wrap:wrap;margin-top:12px}
 .chip{background:transparent;color:var(--ink);border:1px solid var(--line);font-weight:500;font-size:13px;padding:6px 12px;border-radius:999px}
 .chip:hover{border-color:var(--accent)}
+.chip-label{font-size:13px;color:var(--muted);align-self:center}
 .opts{display:flex;gap:16px;margin-top:14px;font-size:14px;color:var(--muted);flex-wrap:wrap}
 .opts label{display:inline-flex;gap:6px;align-items:center;font-weight:400;margin:0;color:var(--ink)}
 .hint{font-size:13px;color:var(--muted);margin:12px 0 0}
@@ -73,20 +74,21 @@ footer{color:var(--muted);font-size:14px;margin-top:28px;display:flex;gap:18px;f
   </div>
 
   <form class="card" id="form">
-    <label for="url">Page to check</label>
+    <label for="url">Your store's page (any Shopify store)</label>
     <div class="row">
-      <input type="url" id="url" required value="https://neemans.com/products/adaptis-sneakers-for-men-beige" placeholder="https://neemans.com/products/...">
+      <input type="text" inputmode="url" autocomplete="url" id="url" required placeholder="yourbrand.com/products/...">
       <button id="go" type="submit">Run the check</button>
     </div>
     <div class="chips">
-      <button type="button" class="chip" data-url="https://neemans.com/products/adaptis-sneakers-for-men-beige">Product page: Adaptis Sneakers</button>
-      <button type="button" class="chip" data-url="https://neemans.com/collections/sneakers">Collection page: Sneakers</button>
+      <span class="chip-label">Or try an example:</span>
+      <button type="button" class="chip" data-url="https://neemans.com/products/adaptis-sneakers-for-men-beige">Neeman's product page</button>
+      <button type="button" class="chip" data-url="https://neemans.com/collections/sneakers">Neeman's collection page</button>
     </div>
     <div class="opts">Visit as:
       <label><input type="radio" name="device" value="mobile" checked> Phone</label>
       <label><input type="radio" name="device" value="desktop"> Desktop</label>
     </div>
-    <p class="hint">Takes about 2 minutes. This demo checks neemans.com pages only, and runs from a server in the US. Some Neeman's tags load only for visitors in India, so for the exact view an Indian ad visitor gets, run the <a href="https://github.com/priyaansh161/preflight-auditor#quick-start" target="_blank" rel="noopener">command-line version</a> from India.</p>
+    <p class="hint">Free. Takes about 2 minutes. Paste a product, collection or home page from any Shopify store. Your tracking hits are caught and never sent to your real Google or Meta accounts, and no order is ever placed. The robot runs from a server in the US, so tags that load only for Indian visitors may not show; for that exact view, run the <a href="https://github.com/priyaansh161/preflight-auditor#quick-start" target="_blank" rel="noopener">command-line version</a> from India.</p>
   </form>
 
   <section class="card" id="progress" hidden aria-live="polite">

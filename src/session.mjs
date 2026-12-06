@@ -137,21 +137,53 @@ export async function runSession({ url, device = 'mobile', live = false, headed 
     ev.pageType = ev.product ? 'product' : /\/collections\//.test(new URL(page.url()).pathname) ? 'collection' : 'other';
     ev.productStep = 'landing';
     if (!ev.product && ev.page.shopify) {
-      const s = begin('open_product', 'Tapping the first product in the list');
-      const link = page.locator('main a[href*="/products/"]:visible, a[href*="/products/"]:visible').first();
+      const s = begin('open_product', 'Tapping the first in-stock product in the list');
+      // Skip sold-out products: an ad would not point at one, and the journey needs a size to buy.
+      const handles = await page.evaluate(() => [...new Set([...document.querySelectorAll('a[href*="/products/"]')]
+        .filter(a => a.getClientRects().length)
+        .map(a => (new URL(a.href, location.href).pathname.match(/\/products\/([^/?#]+)/) || [])[1])
+        .filter(Boolean))].slice(0, 12));
+      // Themes that render product cards without plain links: ask Shopify for the listing instead.
+      if (!handles.length) {
+        handles.push(...await page.evaluate(async () => {
+          const col = (location.pathname.match(/\/collections\/[^/?#]+/) || [])[0] || '';
+          for (const base of [col, ''].filter((v, i, a) => a.indexOf(v) === i)) {
+            const d = await fetch(`${base}/products.json?limit=12`).then(r => r.json()).catch(() => null);
+            if (d?.products?.length) return d.products.map(p => p.handle);
+          }
+          return [];
+        }));
+      }
+      let pick = handles[0];
+      for (const h of handles) {
+        const available = await page.evaluate(x => fetch(`/products/${x}.js`).then(r => r.json()).then(p => p.available).catch(() => null), h);
+        if (available) { pick = h; break; }
+        if (available === false) s.notes.push(`Skipped ${h} (sold out).`);
+      }
+      const link = pick
+        ? page.locator(`a[href*="/products/${pick}"]:visible`).first()
+        : page.locator('main a[href*="/products/"]:visible, a[href*="/products/"]:visible').first();
+      const onPdp = () => /\/products\/[^/?#]+/.test(new URL(page.url()).pathname);
       if (await link.count()) {
         await link.scrollIntoViewIfNeeded().catch(() => {});
         await link.click({ timeout: 5000 }).catch(() => {});
         await page.waitForURL(/\/products\//, { timeout: 20000, waitUntil: 'load' }).catch(() => {});
         await settle();
-        const handle = (new URL(page.url()).pathname.match(/\/products\/([^/?#]+)/) || [])[1];
-        if (handle) {
-          ev.product = await page.evaluate(h => fetch(`/products/${h}.js`).then(r => r.json()).catch(() => null), handle);
-          ev.productStep = 'open_product';
-          ev.productUrl = page.url();
-          s.notes.push(`Opened ${ev.product?.title || handle}.`);
-        } else { s.ok = false; s.notes.push('Tapping the product did not open a product page.'); }
-      } else { s.ok = false; s.notes.push('No product links found on the page.'); }
+      }
+      // Some themes open quick-view pop-ups or carousels instead of the product page:
+      // fall back to opening the chosen product's page directly.
+      if (!onPdp() && pick) {
+        await page.goto(new URL(`/products/${pick}`, page.url()).href, { waitUntil: 'load' }).catch(() => {});
+        await settle();
+        if (onPdp()) { ev.productOpenedDirectly = true; s.notes.push('The product tile could not be tapped, so its page was opened directly.'); }
+      }
+      const handle = (new URL(page.url()).pathname.match(/\/products\/([^/?#]+)/) || [])[1];
+      if (handle) {
+        ev.product = await page.evaluate(h => fetch(`/products/${h}.js`).then(r => r.json()).catch(() => null), handle);
+        ev.productStep = 'open_product';
+        ev.productUrl = page.url();
+        s.notes.push(`Opened ${ev.product?.title || handle}.`);
+      } else { s.ok = false; s.notes.push(pick ? 'Could not open a product page from this page.' : 'No products found on the page.'); }
       s.endedAt = Date.now();
     }
 

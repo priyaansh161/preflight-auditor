@@ -6,3 +6,7 @@ reports/*
 !reports/sample-collection/
 .env
 .netlify/
+INTERVIEW-PREP-ROLE.md
+STUDY-GUIDE.html
+Study-Guide.pdf
+WHY-US-VS-INDIA.html
