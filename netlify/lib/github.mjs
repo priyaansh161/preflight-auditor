@@ -23,26 +23,36 @@ export function normaliseUrl(raw) {
   return u;
 }
 
-// Returns the final store URL (after redirects) when the site runs on Shopify, else null.
+// Returns the store URL when the site runs on Shopify, else null.
+// 1) DNS: Shopify storefronts point at Shopify's own addresses (23.227.38.x / *.myshopify.com).
+// 2) The page itself. Many stores sit behind bot protection that answers server requests with
+//    403/429, so a blocked check is let through (the real-browser robot gets in); only a page
+//    that loads and shows no sign of Shopify is turned away.
 export async function isShopifyStore(u) {
-  const get = (href, accept) => fetch(href, {
-    redirect: 'follow',
-    signal: AbortSignal.timeout(8000),
-    headers: { accept, 'user-agent': 'Mozilla/5.0 (compatible; PreflightAuditor/1.0)' },
-  });
+  const dns = async (name, type) => {
+    const r = await fetch(`https://dns.google/resolve?name=${encodeURIComponent(name)}&type=${type}`, { signal: AbortSignal.timeout(5000) });
+    return ((await r.json()).Answer || []).map(a => String(a.data));
+  };
   try {
-    const res = await get(u.href, 'text/html');
+    const answers = [...await dns(u.hostname, 'A'), ...await dns(u.hostname, 'CNAME')];
+    if (answers.some(a => /^23\.227\.38\.\d+$/.test(a) || /myshopify\.com\.?$/i.test(a))) return u;
+  } catch {}
+
+  try {
+    const res = await fetch(u.href, {
+      redirect: 'follow',
+      signal: AbortSignal.timeout(8000),
+      headers: { accept: 'text/html', 'user-agent': 'Mozilla/5.0 (Windows NT 10.0; Win64; x64) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/140.0.0.0 Safari/537.36' },
+    });
     const final = new URL(res.url || u.href);
     if (res.headers.get('x-shopid') || res.headers.get('x-shopify-stage') || /shopify/i.test(res.headers.get('powered-by') || '')) return final;
+    if (!res.ok || res.headers.get('cf-mitigated')) return final;
     const html = (await res.text()).slice(0, 400000);
     if (/cdn\.shopify\.com|Shopify\.shop\s*=|myshopify\.com|shopify-features/i.test(html)) return final;
-  } catch {}
-  try {
-    const res = await get(new URL('/products.json?limit=1', u).href, 'application/json');
-    const data = await res.json();
-    if (Array.isArray(data?.products)) return u;
-  } catch {}
-  return null;
+    return null;
+  } catch {
+    return u; // unreachable from the server (timeouts, blocks): let the browser try
+  }
 }
 
 export async function gh(path, init = {}) {
